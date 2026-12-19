@@ -1,0 +1,313 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<meta name="robots" content="noindex">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src https://discord.com; img-src data:; base-uri 'none'; form-action 'none'">
+<meta name="theme-color" content="#15170f">
+<link rel="icon" href="data:,">
+<title>Prova teórica GTM</title>
+
+<script>
+// ===================== CONFIGURAÇÃO =====================
+// Cole entre as aspas o "ID do aplicativo" (Application ID) do bot.
+// Ele fica em https://discord.com/developers/applications > seu bot > General Information.
+// NUNCA cole aqui o token do bot nem o "Client Secret": esta página é pública.
+const CLIENT_ID = "COLE_AQUI_O_ID_DO_APLICATIVO";
+
+// Formulário da prova e o campo "Discord" dele.
+const FORMULARIO = "https://docs.google.com/forms/d/e/1FAIpQLSeF7kdoF6IbYPejFhH9oYtuR1IJcQv_sAOTWxJymcfUrLk6ow/viewform";
+const CAMPO_DISCORD = "entry.1596842419";
+// ========================================================
+</script>
+
+<style>
+  :root {
+    color-scheme: dark;
+    --fundo: #15170f;
+    --linha: #3a3e2d;
+    --texto: #f1efe4;
+    --apoio: #b9b8a6;
+    --ouro: #d9b441;
+    --botao: #5865f2;
+    --botao-forte: #4752c4;
+    --erro: #ff9b8f;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    min-height: 100vh;
+    min-height: 100svh;
+    display: grid;
+    align-items: center;
+    justify-items: center;
+    padding: 32px 20px;
+    background: var(--fundo);
+    color: var(--texto);
+    font: 17px/1.55 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  }
+  main { width: 100%; max-width: 440px; }
+  h1 {
+    margin: 0;
+    font-size: clamp(2rem, 9vw, 2.75rem);
+    line-height: 1.05;
+    font-weight: 800;
+    letter-spacing: -.02em;
+    text-wrap: balance;
+  }
+  h1 span { color: var(--ouro); }
+  .resumo { margin: 12px 0 0; color: var(--apoio); }
+  ol {
+    margin: 28px 0;
+    padding: 0;
+    list-style: none;
+    counter-reset: passo;
+    border-top: 1px solid var(--linha);
+  }
+  li {
+    counter-increment: passo;
+    display: grid;
+    grid-template-columns: 2rem 1fr;
+    padding: 14px 0;
+    border-bottom: 1px solid var(--linha);
+  }
+  li::before { content: counter(passo); color: var(--ouro); font-weight: 700; }
+  button, .botao {
+    display: block;
+    width: 100%;
+    padding: 15px 20px;
+    border: 0;
+    border-radius: 8px;
+    background: var(--botao);
+    color: #fff;
+    font: inherit;
+    font-weight: 700;
+    text-align: center;
+    text-decoration: none;
+    cursor: pointer;
+  }
+  button:hover, .botao:hover { background: var(--botao-forte); }
+  button:disabled { background: var(--linha); color: var(--apoio); cursor: default; }
+  :focus-visible { outline: 3px solid var(--ouro); outline-offset: 3px; }
+  a { color: var(--ouro); }
+  .nota { margin: 16px 0 0; font-size: .9rem; color: var(--apoio); }
+  #aviso { margin: 0 0 16px; overflow-wrap: anywhere; }
+  #aviso:empty { display: none; }
+  #aviso.erro { color: var(--erro); }
+  code {
+    display: block;
+    margin: 10px 0;
+    padding: 12px;
+    border: 1px solid var(--linha);
+    border-radius: 6px;
+    font-size: .9rem;
+    overflow-wrap: anywhere;
+    user-select: all;
+  }
+  [hidden] { display: none !important; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Prova teórica <span>GTM</span></h1>
+  <p class="resumo">São 12 questões e você só pode enviar a prova uma vez.</p>
+
+  <ol id="passos">
+    <li>Entre com o seu Discord.</li>
+    <li>O formulário da prova abre com o seu Discord já preenchido. Não mude esse campo.</li>
+  </ol>
+
+  <p id="aviso" role="status"></p>
+  <button id="entrar" type="button" hidden>Entrar com o Discord</button>
+  <a id="abrir" class="botao" hidden>Abrir a prova</a>
+  <p id="sem-login" class="nota" hidden>Não conseguiu entrar? <a id="direto">Abra a prova sem o login</a> e digite o seu nome de usuário do Discord no campo Discord.</p>
+  <p id="privacidade" class="nota" hidden>Esta página usa só o nome e o ID da sua conta. Ela não vê a sua senha nem as suas mensagens.</p>
+
+  <section id="configurar" hidden>
+    <p>Falta configurar esta página: cole o ID do aplicativo do bot no começo do arquivo index.html.</p>
+    <p>Endereço para cadastrar no Discord, em OAuth2, Redirects:</p>
+    <code id="endereco"></code>
+  </section>
+
+  <noscript><p>Ative o JavaScript do navegador para entrar com o Discord.</p></noscript>
+</main>
+
+<script>
+"use strict";
+
+const AUTORIZAR = "https://discord.com/oauth2/authorize";
+const API = "https://discord.com/api/v10";
+const GUARDADO = "prova_gtm_login";
+const VALIDADE_MS = 15 * 60 * 1000;
+// Tem que ser idêntico ao endereço cadastrado no Discord, inclusive a barra do final.
+const ENDERECO = location.origin + location.pathname.replace(/index\.html$/, "");
+const idDoAplicativo = CLIENT_ID.trim();
+const el = id => document.getElementById(id);
+
+// ---------- tela ----------
+
+function avisar(texto, erro = false) {
+  el("aviso").textContent = texto;
+  el("aviso").className = erro ? "erro" : "";
+}
+
+function mostrarEntrada(rotulo = "Entrar com o Discord") {
+  el("entrar").textContent = rotulo;
+  el("entrar").disabled = false;
+  el("entrar").hidden = false;
+  el("privacidade").hidden = false;
+}
+
+function falhar(texto) {
+  avisar(texto, true);
+  mostrarEntrada("Tentar de novo");
+  el("sem-login").hidden = false;
+}
+
+// ---------- login (código de autorização com PKCE: não usa nenhuma senha do bot) ----------
+
+function base64url(bytes) {
+  return btoa(String.fromCharCode(...bytes)).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+}
+
+function aleatorio() {
+  return base64url(crypto.getRandomValues(new Uint8Array(32)));
+}
+
+async function desafio(verificador) {
+  const resumo = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(verificador));
+  return base64url(new Uint8Array(resumo));
+}
+
+async function entrar() {
+  el("entrar").disabled = true;
+  el("entrar").textContent = "Abrindo o Discord…";
+  avisar("");
+  try {
+    const estado = aleatorio();
+    const verificador = aleatorio();
+    // localStorage, e não sessionStorage: no celular a volta do Discord pode abrir em outra aba.
+    localStorage.setItem(GUARDADO, JSON.stringify({ estado, verificador, criado: Date.now() }));
+    location.assign(AUTORIZAR + "?" + new URLSearchParams({
+      response_type: "code",
+      client_id: idDoAplicativo,
+      scope: "identify",
+      redirect_uri: ENDERECO,
+      state: estado,
+      code_challenge: await desafio(verificador),
+      code_challenge_method: "S256",
+    }));
+  } catch (erro) {
+    console.error(erro);
+    falhar("O seu navegador bloqueou o login. Abra esta página no Chrome ou no Safari, fora da janela anônima.");
+  }
+}
+
+function pegarGuardado() {
+  try {
+    const guardado = JSON.parse(localStorage.getItem(GUARDADO));
+    localStorage.removeItem(GUARDADO);
+    return guardado && Date.now() - guardado.criado < VALIDADE_MS ? guardado : null;
+  } catch {
+    return null;
+  }
+}
+
+async function pedir(caminho, opcoes) {
+  const corte = new AbortController();
+  const relogio = setTimeout(() => corte.abort(), 20000);
+  try {
+    const resposta = await fetch(API + caminho, { ...opcoes, signal: corte.signal });
+    const dados = await resposta.json().catch(() => ({}));
+    if (!resposta.ok) {
+      const erro = new Error("Discord respondeu " + resposta.status);
+      erro.status = resposta.status;
+      erro.codigo = typeof dados.error === "string" ? dados.error : String(resposta.status);
+      throw erro;
+    }
+    return dados;
+  } finally {
+    clearTimeout(relogio);
+  }
+}
+
+async function buscarUsuario(codigo, verificador) {
+  const acesso = await pedir("/oauth2/token", {
+    method: "POST",
+    body: new URLSearchParams({
+      client_id: idDoAplicativo,
+      grant_type: "authorization_code",
+      code: codigo,
+      redirect_uri: ENDERECO,
+      code_verifier: verificador,
+    }),
+  });
+  return pedir("/users/@me", { headers: { Authorization: "Bearer " + acesso.access_token } });
+}
+
+function linkDaProva(idDoDiscord) {
+  return FORMULARIO + "?" + new URLSearchParams({ usp: "pp_url", [CAMPO_DISCORD]: idDoDiscord });
+}
+
+async function voltarDoDiscord(retorno) {
+  const guardado = pegarGuardado();
+  history.replaceState(null, "", ENDERECO);   // tira o código da barra de endereço
+
+  if (retorno.get("error") === "access_denied") {
+    avisar("Você cancelou o login. Para fazer a prova, entre com o seu Discord.");
+    mostrarEntrada();
+    return;
+  }
+  if (retorno.has("error")) {
+    falhar("O Discord recusou o login. Tente de novo. Se continuar, avise um instrutor e informe o código: " + retorno.get("error"));
+    return;
+  }
+  const emissor = retorno.get("iss");
+  if (!guardado || retorno.get("state") !== guardado.estado || (emissor && emissor !== "https://discord.com")) {
+    falhar("O login não terminou neste navegador. Tente de novo. Se você abriu o link dentro de outro aplicativo, como o WhatsApp, abra no Chrome ou no Safari.");
+    return;
+  }
+
+  avisar("Entrando…");
+  try {
+    const usuario = await buscarUsuario(retorno.get("code"), guardado.verificador);
+    if (!/^\d{15,20}$/.test(usuario.id)) throw new Error("O Discord não devolveu o ID");
+    const prova = linkDaProva(usuario.id);
+    avisar("Olá, " + (usuario.global_name || usuario.username) + "! Abrindo a prova…");
+    el("abrir").href = prova;
+    el("abrir").hidden = false;
+    setTimeout(() => location.replace(prova), 1200);
+  } catch (erro) {
+    console.error(erro);
+    if (erro.status === 429) {
+      falhar("Muita gente entrando ao mesmo tempo. Espere um minuto e tente de novo.");
+    } else if (erro.codigo) {
+      falhar("Não deu para confirmar o seu Discord. Tente de novo. Se continuar, avise um instrutor e informe o código: " + erro.codigo);
+    } else {
+      falhar("Não deu para falar com o Discord. Confira a sua internet e tente de novo.");
+    }
+  }
+}
+
+// ---------- início ----------
+
+el("direto").href = FORMULARIO;
+el("entrar").addEventListener("click", entrar);
+// Quem aperta "voltar" na tela do Discord encontra o botão funcionando de novo.
+window.addEventListener("pageshow", evento => { if (evento.persisted && !el("entrar").hidden) mostrarEntrada(); });
+
+const retorno = new URLSearchParams(location.search);
+if (!/^\d{15,20}$/.test(idDoAplicativo)) {
+  el("passos").hidden = true;
+  el("endereco").textContent = ENDERECO;
+  el("configurar").hidden = false;
+} else if (retorno.has("code") || retorno.has("error")) {
+  voltarDoDiscord(retorno);
+} else {
+  mostrarEntrada();
+}
+</script>
+</body>
+</html>
