@@ -173,7 +173,6 @@ button:disabled::before {
   padding: 32px 24px;
   background-size: 100% 100%;
   color: var(--preto);
-  overflow: hidden; /* os cantos do anel girando passam da tela no celular */
 }
 .cheia #marca { width: var(--anel); height: var(--anel); padding: calc(var(--anel) * .095); }
 .cheia #brasao { width: 100%; height: 100%; }
@@ -193,6 +192,7 @@ button:disabled::before {
   text-wrap: balance;
 }
 .cheia :focus-visible { outline-color: var(--preto); }
+.cheia #aviso.longo { font-size: clamp(21px, 6vw, 26px); line-height: 1.1; }
 [data-estado="carregando"] #detalhe { display: block; font-size: 17px; line-height: 1.45; text-wrap: balance; }
 [data-estado="carregando"] #anel .arco { animation: girar 1.1s linear infinite; }
 [data-estado="sucesso"] #anel .arco { stroke-dasharray: none; }
@@ -393,6 +393,8 @@ async function voltarDoDiscord(retorno) {
     const prova = linkDaProva(usuario.id);
     mudarTela("sucesso");
     avisar("Olá, " + (usuario.global_name || usuario.username) + "! Abrindo a prova…");
+    // nome comprido: letra menor, para caber nos 110 px que #textos reserva e o brasão não pular
+    if (el("aviso").offsetHeight > 110) el("aviso").className = "longo";
     el("abrir").href = prova;
     el("abrir").hidden = false;
     setTimeout(() => location.replace(prova), 1200);
